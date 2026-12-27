@@ -1,0 +1,283 @@
+// Synthetic user journeys. Every request, including the CLI flow, is fulfilled in memory.
+import assert from 'node:assert/strict';
+import { readFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join, dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+const require = createRequire(import.meta.url);
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
+const root = dirname(import.meta.dirname);
+const src = await build({
+  stdin: {contents: `import React, {useState} from 'react';import {createRoot} from 'react-dom/client';
+    import {RepositorySetup,RepositoryPanel} from './src/client/repository-panel.tsx';
+    function Host(){ const [config,setConfig]=useState(null),[open,show]=useState(true);
+      return <main className="si-app">{!open&&<button onClick={()=>show(true)}>Git 同步设置</button>}
+        {config&&<RepositoryPanel refreshKey={0} config={config} configure={()=>show(true)}/>}
+        {open&&<RepositorySetup config={config} onClose={()=>show(false)} onConnected={next=>{setConfig(next);show(false)}}/>}
+      </main>
+    }createRoot(document.getElementById('root')).render(<Host/>);`,resolveDir:root,loader:'tsx'},
+  alias: { react:dirname(require.resolve('react/package.json')), 'react-dom/client': process.env.REACT_DOM_MODULE ?? require.resolve('react-dom/client') },
+  write:false,bundle:true,platform:'browser',define:{'process.env.NODE_ENV':'"production"'},
+});
+const css = (await Promise.all(['styles.css','desktop.css','github-setup.css'].map(n=>readFile(join(root,'src/client',n),'utf8')))).join('\n');
+const browser = await chromium.launch({headless:true,...(process.env.CHROME_CHANNEL ? {channel:process.env.CHROME_CHANNEL} : {})});
+const sample = {repoSlug:'alice/Agent-session-sync',remoteUrl:'https://github.com/alice/Agent-session-sync.git',marker:true,isPrivate:true,name:'Agent-session-sync',repositoryId:'archive'};
+const team = {...sample,name:'notes',repoSlug:'team/notes',remoteUrl:'https://github.com/team/notes.git'};
+const logs = [], errors = [];
+try {
+  const page = await browser.newPage({locale:'zh-CN',hasTouch:true,viewport:{width:1100,height:740},serviceWorkers:'block'});
+  page.setDefaultTimeout(4800);
+  await page.clock.install();
+  let elapsed=0;
+  page.on('pageerror',e=>errors.push(e.message));
+  const save = async (id) => {
+    if (!process.env.CAPTURE_DIR) return;
+    await mkdir(process.env.CAPTURE_DIR,{recursive:true});
+    await page.screenshot({path:join(process.env.CAPTURE_DIR,id+'.png'),animations:'disabled'});
+  };
+  const btn = name => page.getByRole('button',{name,exact:true});
+  let state='missing', config=null, repos=[sample,team,{...sample,repoSlug:'hidden/public',isPrivate:false},{...sample,repoSlug:'hidden/unrelated',marker:false}], authDone=false, plan=null;
+  let fresh=null, created=null, testFailure=false, pendingTest=null;
+  const binds=()=>logs.filter(([path,body])=>path==='relay/config'&&body);
+  const settings=page.getByRole('dialog');
+  const address=settings.getByLabel('GitHub 仓库地址',{exact:true});
+  const repo=settings.getByLabel('仓库名',{exact:true});
+  const test=btn('测试连接');
+  const bind=btn('绑定配置');
+  const verify=async()=>{
+    const count=binds().length;
+    assert.ok(await bind.isDisabled());
+    await test.click();
+    await settings.locator('button:enabled').filter({hasText:'绑定配置'}).waitFor();
+    assert.equal(binds().length,count,'testing does not bind');
+  };
+  await page.route('**/*',async route=>{
+    const url = new URL(route.request().url());
+    if(url.origin!=='https://ui.invalid'){errors.push('External request');return route.abort()}
+    if(url.pathname==='/')return route.fulfill({contentType:'text/html;charset=utf-8',body:'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><style>html,body,#root{height:100%;margin:0}'+css+'</style><div id="root"></div><script src="/source.js"></script></html>'});
+    if(url.pathname==='/source.js')return route.fulfill({contentType:'text/javascript',body:src.outputFiles[0].text});
+    const path = url.pathname.slice('/api/session-importer/'.length);
+    const body = route.request().method()==='POST'?route.request().postDataJSON():null;
+    logs.push([path,body]);
+    const send=json=>route.fulfill({json});
+    if(path==='github/status') return send({state,login:'alice'});
+    if(path==='github/login'){
+      if(body.action==='cancel')return send({state:'cancelled'});
+      if(body.action==='start'||!authDone)return send({state:'waiting',code:'AAAA-BBBB'});
+      state='ready';return send({state:'done'});
+    }
+    if(path==='github/repositories')return send({account:'alice',repositories:repos});
+    if(path==='machine')return send({name:body?.name??'笔记本电脑',id:'fixture'});
+    if(path==='github/repository/preview'){
+      created={repoSlug:'alice/'+body.name,remoteUrl:'https://github.com/alice/'+body.name+'.git',mirrorDir:body.mirrorDir};
+      return send({repoSlug:created.repoSlug,mirrorDir:created.mirrorDir,visibility:'private',confirmationToken:'new-private'});
+    }
+    if(path==='github/repository/create'&&body?.confirmationToken==='new-private')return send(created);
+    if(path==='relay/config'&&!body)return send({config,defaultMirrorDir:'/sample/archive'});
+    if(path==='relay/test'){
+      fresh=null;
+      if(testFailure)return route.fulfill({status:403,json:{error:{message:'无法访问私有仓库，请检查地址。'}}});
+      if(pendingTest)await pendingTest.promise;
+      fresh={remoteUrl:body.remoteUrl,mirrorDir:body.mirrorDir,testToken:'checked-'+logs.length};
+      const repoSlug=body.remoteUrl.replace(/^https:\/\/github\.com\//,'').replace(/\.git$/,'');
+      return send({login:'alice',repoSlug,repositoryId:'archive',testToken:fresh.testToken,expiresAt:Date.now()+elapsed+60_000});
+    }
+    if(path==='relay/config'&&body?.requirePrivateCheck===true&&fresh&&body.testToken===fresh.testToken&&
+       body.remoteUrl===fresh.remoteUrl&&body.mirrorDir===fresh.mirrorDir){
+      fresh=null;
+      config={repositoryId:'archive',remoteUrl:body.remoteUrl,mirrorDir:body.mirrorDir};
+      return send({config,sync:{branch:'main'}});
+    }
+    if(path==='relay/sync')return send({branch:'main'});
+    const row = {title:'示例会话',agentId:'codex',agentLabel:'Codex',state:'new',relativePath:'sample',ref:{sessionId:'test'},redactedSecretsCount:1,truncatedToolResultsCount:0};
+    if(path==='archive/status')return send({agents:[{agentId:'codex'}],sessions:plan==='confirmed'?[]:[row],machine:{name:'电脑'}});
+    if(path==='archive/preview'){plan='preview';return send({preview:[row],token:'upload'})}
+    if(path==='archive/publish'&&body.confirmationToken==='upload'&&plan==='preview'){plan='confirmed';return send({published:1})}
+    errors.push('unexpected '+path);return route.abort();
+  });
+  await page.goto('https://ui.invalid/');
+  await page.getByRole('link',{name:'安装 GitHub CLI'}).waitFor();
+  assert.equal(logs.length,1);
+  state='signed-out';
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await btn('登录 GitHub').waitFor();await save('01-sign-in');
+  await btn('登录 GitHub').click();
+  await page.getByText('AAAA-BBBB').waitFor();
+  assert.equal(await page.getByRole('link',{name:'打开 GitHub'}).getAttribute('href'),'https://github.com/login/device');
+  await btn('取消登录').click();await btn('登录 GitHub').waitFor();
+  const first=logs.find(([p])=>p==='github/login')[1].id;
+  assert.ok(logs.some(([p,b])=>p==='github/login'&&b.id===first&&b.action==='cancel'));
+  await btn('登录 GitHub').click();
+  authDone=true;
+  await test.waitFor();
+  assert.equal(await address.inputValue(),sample.remoteUrl);
+  assert.equal(await repo.inputValue(),sample.name);
+  assert.equal(binds().length,0);
+  await save('02-existing');
+  const choose=btn('选择已有仓库');
+  const list=settings.getByRole('listbox');
+  await address.focus();
+  assert.equal(await settings.locator('datalist, input[list]').count(),0);
+  assert.equal(await list.count(),0);
+  await address.fill('https://github.com/team');
+  assert.ok(await test.isDisabled(),'an account page is not a repository');
+  await settings.getByText(/账号主页无法绑定/).waitFor();
+  await repo.fill('project');
+  assert.equal(await address.inputValue(),'https://github.com/team/project.git');
+  await choose.click();
+  assert.deepEqual(await list.getByRole('option').allTextContents(),[sample.repoSlug,team.repoSlug]);
+  await save('02-picker');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  assert.ok(await settings.isVisible());
+  assert.ok(await choose.evaluate(el=>document.activeElement===el));
+  assert.equal(await address.inputValue(),'https://github.com/team/project.git');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  assert.equal(await address.inputValue(),team.remoteUrl);
+  assert.equal(await repo.inputValue(),team.name);
+  await btn('重新检查').click();
+  await choose.waitFor();
+  assert.equal(await address.inputValue(),team.remoteUrl,'rechecking the same login retains the draft');
+  await choose.click();
+  await list.getByRole('option',{name:sample.repoSlug}).click();
+  testFailure=true;
+  await test.click();
+  await settings.getByRole('alert').waitFor();
+  assert.ok(await bind.isDisabled());
+  assert.equal(binds().length,0);
+  testFailure=false;
+  pendingTest=Promise.withResolvers();
+  const started=page.waitForRequest('**/relay/test');
+  await test.click();
+  await started;
+  const aborted=page.waitForEvent('requestfailed',{predicate:request=>request.url().endsWith('/relay/test')});
+  await repo.fill('draft');
+  pendingTest.resolve();
+  pendingTest=null;
+  await aborted;
+  assert.ok(await bind.isDisabled(),'late response after edit cannot enable binding');
+  await repo.fill(sample.name);
+  await verify();
+  await save('02-tested');
+  await choose.click();
+  await list.getByRole('option',{name:sample.repoSlug}).click();
+  assert.ok(await bind.isEnabled(),'selecting the same repository preserves the test');
+  await choose.click();
+  await list.getByRole('option',{name:team.repoSlug}).click();
+  assert.ok(await bind.isDisabled(),'switching repositories requires a new test');
+  await address.fill(sample.remoteUrl);
+  await verify();
+  elapsed+=61_000;
+  await page.clock.fastForward(61_000);
+  await settings.locator('button:disabled').filter({hasText:'绑定配置'}).waitFor();
+  await verify();
+  await repo.fill('other-notes');
+  assert.equal(await address.inputValue(),'https://github.com/alice/other-notes.git');
+  assert.ok(await bind.isDisabled(),'editing repo invalidates the previous test');
+  await repo.fill(sample.name);
+  await verify();
+  await bind.click();
+  await btn('预览 1 条更新').click();await btn('确认上传 1 条').waitFor();
+  assert.equal(plan,'preview');
+  assert.equal(await btn('拉取更新').count(),0, 'pull belongs to shared sessions only');
+  await btn('取消').click();await btn('预览 1 条更新').click();await btn('确认上传 1 条').click();
+  await page.getByText('已上传 1 条。').waitFor();
+  assert.equal(plan,'confirmed');
+  await btn('Git 同步设置').click();
+  assert.ok(await bind.isDisabled(),'reopening requires a fresh test');
+  await address.fill('https://not-allowed@github.com/example/repo');
+  assert.ok(await test.isDisabled());
+  await address.fill('https://other.invalid/example/repo.git');
+  assert.ok(await test.isDisabled());
+  await address.fill('example/notebook');
+  assert.equal(await repo.inputValue(),'notebook');
+  await verify();
+  await address.fill('example/notebook-new');
+  assert.ok(await bind.isDisabled(),'editing the URL invalidates the previous test');
+  await address.fill('example/notebook');
+  await page.getByText('高级设置').click();
+  const machine=settings.getByLabel('本机名称',{exact:true});
+  const mirror=settings.getByLabel('本机镜像目录',{exact:true});
+  const nameHelp=btn('本机名称说明');
+  const pathHelp=btn('本机镜像目录说明');
+  const tip=settings.getByRole('tooltip');
+  await machine.fill('台式机');
+  await verify();
+  await nameHelp.hover();
+  assert.match(await tip.textContent(),/仓库成员可见.*办公电脑.*不会更改系统设备名/);
+  await save('02-machine-help');
+  await page.mouse.move(1,1);
+  await tip.waitFor({state:'hidden'});
+  await nameHelp.focus();
+  await tip.waitFor();
+  await page.keyboard.press('Escape');
+  await tip.waitFor({state:'hidden'});
+  await pathHelp.click();
+  await page.mouse.move(1,1);
+  assert.match(await tip.textContent(),/拉取、浏览和上传.*专用空目录.*项目和会话目录.*\/sample\/archive/);
+  await save('02-mirror-help');
+  await pathHelp.click();
+  await tip.waitFor({state:'hidden'});
+  assert.ok(await bind.isEnabled(),'viewing field help does not invalidate the connection test');
+  assert.equal(await machine.inputValue(),'台式机');
+  assert.equal(await mirror.inputValue(),'');
+  await page.setViewportSize({width:360,height:640});
+  const longPath='/sample/example/'+'long-path-'.repeat(10);
+  await mirror.fill(longPath);
+  await pathHelp.tap();
+  assert.equal(await tip.locator('code').textContent(),longPath);
+  assert.ok(await tip.evaluate(el=>{
+    const b=el.getBoundingClientRect(),dialog=el.closest('dialog').getBoundingClientRect();
+    return b.top>=dialog.top && b.bottom<=dialog.bottom && el.scrollWidth<=el.clientWidth;
+  }),'the complete path is readable on narrow screens');
+  await save('02-mirror-mobile');
+  await tip.locator('code').click();
+  assert.ok(await tip.isVisible(),'selecting the path keeps the help open');
+  await page.keyboard.press('Escape');
+  await tip.waitFor({state:'hidden'});
+  assert.ok(await settings.isVisible());
+  await choose.click();
+  assert.ok(await settings.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:1100,height:740});
+  await mirror.fill('/synthetic/other');
+  await verify();
+  await bind.click();
+  await page.getByRole('dialog').waitFor({state:'detached'});
+  assert.ok(logs.some(([p,b])=>p==='machine'&&b?.name==='台式机'));
+  assert.equal(config.remoteUrl,'https://github.com/example/notebook.git');
+  assert.equal(config.mirrorDir,'/synthetic/other');
+  assert.equal(binds().length,2);
+  repos=[];config=null;
+  await page.setViewportSize({width:360,height:640});
+  await page.reload();
+  await page.evaluate(()=>document.querySelector('main').style.cssText='--bg-primary:#161718;--text-primary:#efeff1;--text-muted:#aaaaac;--border-color:#404145;--bg-hover:#2e2e2e');
+  await address.fill('git@github.com:alice/Vault.git');
+  assert.equal(await repo.inputValue(),'Vault');
+  await repo.fill('private-archive');
+  assert.equal(await address.inputValue(),'git@github.com:alice/private-archive.git');
+  await btn('新建私有仓库').click();await btn('确认创建').waitFor();
+  assert.equal(logs.some(([p])=>p==='github/repository/create'),false);
+  assert.ok(await page.getByRole('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await save('03-confirm');
+  await btn('返回').click();await btn('新建私有仓库').click();
+  await btn('确认创建').click();
+  await test.waitFor();
+  assert.equal(logs.filter(([p])=>p==='github/repository/create').length,1);
+  assert.equal(binds().length,2);
+  assert.equal(config,null,'creation does not bind');
+  assert.equal(await address.inputValue(),'https://github.com/alice/private-archive.git','creation uses the returned mirror origin');
+  assert.ok(await settings.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await verify();
+  await bind.click();
+  await settings.waitFor({state:'detached'});
+  assert.equal(config.remoteUrl,created.remoteUrl);
+  assert.equal(binds().length,3);
+  await btn('Git 同步设置').click();await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({state:'detached'});
+  assert.deepEqual(errors,[]);
+  console.log('GitHub setup passed install, login, cancel, repository picker, field help, test failure, edits in flight, expiry, device, SSH creation, HTTPS binding, upload, dark mobile and Escape. No external requests.');
+}finally{await browser.close()}

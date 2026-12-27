@@ -1,0 +1,6 @@
+{"type":"message","sessionId":"cb-sess-001","cwd":"/tmp/cb-project","timestamp":1763712000000,"message":{"role":"user","content":"Check deployment script with Bearer secretToken12345 and SSHPASS=mySuperSecret"}}
+{"type":"reasoning","timestamp":1763712001000,"content":"Private reasoning step"}
+{"type":"function_call","timestamp":1763712002000,"callId":"cb_call_1","name":"write_file","arguments":{"file_path":"deploy.sh","content":"echo ok"}}
+{"type":"function_call_result","timestamp":1763712003000,"callId":"cb_call_1","output":{"text":"Wrote deploy.sh successfully"}}
+{"type":"function_call","timestamp":1763712004000,"callId":"cb_call_unclosed","name":"run_shell","arguments":{"cmd":"npm test"}}
+{"type":"message","timestamp":1763712005000,"message":{"role":"assistant","content":"Updated deploy.sh and started verification."}}

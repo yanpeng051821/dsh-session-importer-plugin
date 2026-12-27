@@ -1,0 +1,33 @@
+{
+  "sessionId": "gemini-sess-001",
+  "projectHash": "abc123hash",
+  "cwd": "/tmp/gemini-project",
+  "startTime": "2026-11-22T09:00:00.000Z",
+  "lastUpdated": "2026-11-22T09:05:00.000Z",
+  "messages": [
+    {
+      "id": "m1",
+      "timestamp": "2026-11-22T09:00:01.000Z",
+      "type": "user",
+      "content": "Summarize the API routes in server.ts"
+    },
+    {
+      "id": "m2",
+      "timestamp": "2026-11-22T09:00:05.000Z",
+      "type": "gemini",
+      "thoughts": [
+        { "subject": "Reading", "description": "Inspecting server.ts routes" }
+      ],
+      "content": "Found 3 API routes in server.ts: /health, /users, and /sessions.",
+      "toolCalls": [
+        {
+          "id": "gem_tc_1",
+          "name": "read_file",
+          "args": { "path": "server.ts" },
+          "result": "app.get('/health', ...)",
+          "status": "success"
+        }
+      ]
+    }
+  ]
+}

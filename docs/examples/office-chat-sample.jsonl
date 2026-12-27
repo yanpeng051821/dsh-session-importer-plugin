@@ -1,0 +1,4 @@
+{"role":"user","content":"工作坊要做 8 个纸模型，每个用 3 张纸，需要多少张？"}
+{"role":"assistant","content":"需要 24 张纸。"}
+{"role":"user","content":"每包有 10 张，至少要几包？"}
+{"role":"assistant","content":"至少 3 包，用完后还剩 6 张纸。"}

@@ -1,0 +1,110 @@
+/* Account and archive controls inherit the DSH font and palette. */
+.si-app .si-gh {
+  box-sizing: border-box;
+  outline: none;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(488px, calc(100vw - 28px));
+  max-height: min(740px, calc(100dvh - 38px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  padding: 22px 24px 20px;
+  box-shadow: 0 12px 56px rgb(0 0 0 / .14), 0 2px 6px rgb(0 0 0 / .05);
+}
+.si-app .si-gh[open] {display: grid; gap: 17px}
+.si-app .si-gh::backdrop {background: rgb(14 16 20 / .28)}
+.si-gh header, .si-gh-id, .si-gh-device, .si-gh-target, .si-gh-heading, .si-gh-loading,
+:is(.si-gh, .si-gh-panel) footer {display: flex; gap: 10px; align-items: center; min-width: 0}
+.si-gh header, .si-gh-id, .si-gh-device {justify-content: space-between}
+.si-gh header h2 {font: inherit; font-size: 17px; font-weight: 600; margin: 0}
+.si-gh header .si-btn {margin-block: -6px}
+.si-gh-panel .si-gh-heading strong {font-weight: 600; margin-right: auto; min-width: 0; overflow-wrap: anywhere}
+.si-gh-panel .si-gh-heading svg {flex-shrink: 0}
+.si-gh-panel .si-gh-heading select {max-width: 40%; cursor: pointer; color: inherit; font: inherit; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 6px; padding: 5px}
+.si-gh .si-gh-id {margin-top: -10px; font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere}
+.si-gh .si-gh-id strong {font-weight: 500}
+:is(.si-gh, .si-gh-panel) .si-btn {text-decoration: none; border-radius: 7px; min-height: 32px; font-size: 13px; box-sizing: border-box}
+:is(.si-gh, .si-gh-panel) .si-btn.primary {background: var(--text-primary); color: var(--bg-primary); border-color: transparent}
+:is(.si-gh, .si-gh-panel) .si-btn.primary:hover:not(:disabled) {opacity: .84; background: var(--text-primary)}
+:is(.si-gh, .si-gh-panel) .si-btn.si-icon-btn {border-color: transparent; color: var(--text-muted); flex-shrink: 0; width: 30px; min-height: 30px; height: 30px}
+:is(.si-gh, .si-gh-panel) footer {justify-content: end; flex-wrap: wrap; margin-top: 4px}
+:is(.si-gh, .si-gh-panel) p, .si-gh-loading {margin: 0; line-height: 1.65; color: var(--text-muted); text-wrap: pretty}
+.si-gh :is(input, select) {min-height: 35px; border-radius: 7px; color: var(--text-primary); background: var(--bg-primary); font: inherit}
+.si-gh fieldset {display: grid; min-width: 0; border: 0; margin: 0; padding: 0; gap: 16px}
+.si-gh-address {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; align-items:center}
+.si-gh-address > :is(input, small, .si-gh-options) {grid-column:1/-1}
+.si-gh-address small {color:var(--text-muted); font-size:12px; line-height:1.5}
+.si-gh-address [aria-invalid=true] + small {color:var(--dsw-alias-state-danger-primary, #bf4b40)}
+.si-gh-choose, .si-gh-help, .si-gh-options button {
+  display:inline-flex; align-items:center; gap:4px; font:inherit; font-size:12px;
+  color:var(--text-muted); background:transparent; border:0; padding:0; border-radius:5px; cursor:pointer;
+}
+.si-gh-choose {color:var(--accent); min-height:24px}
+.si-gh-choose[aria-expanded=true] svg {transform:rotate(180deg)}
+.si-gh-options {max-height:min(180px, 25dvh); overflow:auto; overscroll-behavior:contain; padding:4px; border:1px solid var(--border-color); border-radius:8px}
+.si-gh-options button {width:100%; gap:8px; padding:9px; font-size:13px; box-sizing:border-box; color:var(--text-primary)}
+.si-gh-options button span {flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left}
+.si-gh-options button svg {flex:none; color:var(--text-muted)}
+.si-gh-options button:hover, .si-gh-help:hover, .si-gh-help[aria-expanded=true] {background:var(--bg-hover); color:var(--text-primary)}
+.si-gh-options button[aria-selected=true] {background:var(--si-tint); font-weight:500}
+.si-gh .si-gh-options button:focus-visible {outline-offset:-2px}
+.si-gh label {display: grid; gap: 7px; min-width: 0}
+.si-gh fieldset, .si-gh[open] {grid-template-columns: minmax(0, 1fr)}
+.si-gh .si-input {width:100%; min-width:0; box-sizing:border-box; height:38px; padding-inline:10px; font-size:14px}
+.si-gh .si-gh-repo {position:relative}
+.si-gh .si-btn.si-gh-create {position:absolute;right:0;top:-5px;min-height:24px;font-size:12px;border:0;padding:0 3px;color:var(--accent);background:transparent}
+.si-gh .si-gh-create:hover {text-decoration:underline}
+.si-gh .si-gh-test {border-top:1px solid var(--border-color);display:flex;gap:12px;align-items:center;padding-top:16px}
+.si-gh .si-gh-test button {flex:none}
+.si-gh .si-gh-test [role=status] {font-size:12px;line-height:1.6;color:var(--text-muted)}
+.si-gh .si-gh-pass {display:inline-flex;gap:5px;align-items:center;color:color-mix(in srgb,#169565 70%,var(--text-primary));font-weight:500}
+.si-gh .si-btn.primary:disabled {opacity:.4; cursor:not-allowed}
+.si-gh .si-gh-target, .si-gh .si-gh-device {border: 1px solid var(--border-color); padding: 13px; border-radius: 8px; overflow-wrap: anywhere}
+.si-gh .si-gh-target svg {flex-shrink: 0; color: var(--text-muted)}
+.si-gh .si-gh-device code {font-size: 20px; letter-spacing: .06em; font-variant-numeric: tabular-nums; user-select: all}
+.si-gh details > code {display: block; margin: 8px 0 0; user-select: all; word-break: break-word}
+:is(.si-gh, .si-gh-panel) summary {cursor: pointer; color: var(--text-muted); font-size: 12px; width: fit-content}
+.si-gh fieldset summary {display: inline-flex; gap: 4px; align-items: center; list-style: none}
+.si-gh fieldset summary::-webkit-details-marker {display: none}
+.si-gh fieldset details[open] summary svg {transform: rotate(180deg)}
+.si-gh-field-head {display:flex; align-items:center; gap:3px; position:relative; margin:10px 0 5px}
+.si-gh-help {width:24px; height:24px; justify-content:center; border-radius:50%}
+.si-gh-tooltip {
+  position:absolute; z-index:2; left:0; top:calc(100% + 4px); box-sizing:border-box; width:min(360px,100%);
+  border:1px solid var(--border-color); border-radius:9px; padding:10px 12px; box-shadow:0 4px 18px rgb(0 0 0 / .12);
+  background:var(--bg-primary); color:var(--text-primary); font-size:12px; line-height:1.65;
+  overflow:auto; overflow-wrap:anywhere; overscroll-behavior:contain; user-select:text;
+}
+.si-gh-tooltip[data-above=true] {top:auto; bottom:calc(100% + 4px)}
+.si-gh-tooltip code {display:block; padding-top:6px; color:var(--text-muted); white-space:normal; user-select:all}
+.si-gh-error {color: var(--dsw-alias-state-danger-primary, #bf4b40); line-height: 1.6; overflow-wrap: anywhere}
+.si-app .si-gh-panel {width:100%;max-width:960px;box-sizing:border-box;margin-inline:auto;gap:20px}
+.si-gh-panel .si-gh-changes {display: grid; gap: 14px; border-top: 1px solid var(--border-color); padding-top: 16px}
+.si-gh-panel .si-gh-list {overflow: auto; overscroll-behavior: contain; max-height: min(42vh, 440px); padding-right: 4px}
+.si-gh-panel .si-gh-list > div {display: flex; align-items: center; gap: 10px; padding: 10px 0}
+.si-gh-panel .si-gh-list > div + div {border-top: 1px solid var(--border-color)}
+.si-gh-panel .si-gh-list span {flex: 1; min-width: 0; overflow-wrap: anywhere}
+.si-gh-panel .si-gh-list small {display: block; margin-top: 4px; line-height: 1.5}
+.si-gh-panel .si-gh-list :is(em,small) {font-size: 12px; font-style: normal; color: var(--text-muted)}
+:is(.si-gh, .si-gh-panel) :focus-visible {outline: 2px solid var(--accent); outline-offset: 2px}
+@keyframes si-gh-enter {from {opacity: 0; transform: translateY(5px)}}
+@keyframes si-gh-spin {to {transform: rotate(360deg)}}
+@media (prefers-reduced-motion: no-preference) {
+  .si-gh[open], .si-gh-panel .si-gh-list {animation: si-gh-enter .15s ease-out}
+  .si-gh-loading svg {animation: si-gh-spin 1s linear infinite}
+  .si-gh .si-btn {transition: background .14s, color .14s}
+}
+@media (max-width: 480px) {
+  .si-app .si-gh {padding: 18px}
+  .si-gh .si-gh-device code {font-size: 16px}
+  .si-gh-panel .si-gh-heading {gap: 6px}
+  .si-app:lang(en) .si-gh-address {grid-template-columns: minmax(0,1fr)}
+  .si-app:lang(en) .si-gh-choose {justify-self:start}
+  .si-app:lang(en) .si-gh .si-gh-create {position:static;margin-top:6px}
+}

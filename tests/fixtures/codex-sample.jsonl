@@ -1,0 +1,9 @@
+{"timestamp":"2026-11-21T08:00:00.000Z","type":"session_meta","payload":{"id":"codex-sess-001","cwd":"/tmp/codex-project","timestamp":"2026-11-21T08:00:00.000Z"}}
+{"timestamp":"2026-11-21T08:00:01.000Z","type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"<permissions instructions>Sandbox enabled</permissions instructions>"}]}}
+{"timestamp":"2026-11-21T08:00:02.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for /tmp/codex-project\nFollow strict TS rules."}]}}
+{"timestamp":"2026-11-21T08:00:03.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context><cwd>/tmp/codex-project</cwd></environment_context>"}]}}
+{"timestamp":"2026-11-21T08:00:04.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Refactor parser.ts to stream lines instead of readFileSync"}]}}
+{"timestamp":"2026-11-21T08:00:06.000Z","type":"response_item","payload":{"type":"reasoning","summary":[{"type":"summary_text","text":"Internal reasoning"}]}}
+{"timestamp":"2026-11-21T08:00:07.000Z","type":"response_item","payload":{"type":"function_call","name":"apply_patch","call_id":"call_codex_1","arguments":"{\"patch\":\"*** Begin Patch\\n*** Update File: src/parser.ts\\n@@\\n-readFileSync\\n+createReadStream\\n*** End Patch\"}"}}
+{"timestamp":"2026-11-21T08:00:08.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_codex_1","output":"Patch applied cleanly."}}
+{"timestamp":"2026-11-21T08:00:10.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Refactored src/parser.ts to use createReadStream."}]}}
